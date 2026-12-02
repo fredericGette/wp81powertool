@@ -11,6 +11,7 @@
 #include "screenlock.h"
 #include "sensors.h"
 #include "ntp.h"
+#include "capture.h"
 
 #define ACTION_BT_RADIO_ON 1
 #define ACTION_BT_RADIO_OFF 2
@@ -33,6 +34,7 @@
 #define ACTION_QUERY_PROXIMITY_SENSOR 19
 #define ACTION_QUERY_ACCELEROMETER 20
 #define ACTION_NTP_SYNC 21
+#define ACTION_SCREEN_CAPTURE 22
 
 
 BOOL verbose;
@@ -53,6 +55,7 @@ static void usage(char *programName)
 		"\t-a, --alarm {seconds|off} Set the RTC alarm N seconds from now, or unset it\n"
 		"\t-a, --alarm {days} {hh:mm:ss} Set the RTC alarm N days from today (0 = today) at the given time\n"
 		"\t-t, --ntp                 Update the clock now from the NTP server\n"
+		"\t-c, --capture {file.png}  Save a capture of the screen as a PNG file\n"
 		"\t-q, --query {help|...}    Display \'query\' option usage\n");
 }
 
@@ -110,6 +113,7 @@ static const struct option main_options[] = {
 	{ "brigthness",required_argument, NULL, 'l' },
 	{ "alarm",     required_argument, NULL, 'a' },
 	{ "ntp",       no_argument,       NULL, 't' },
+	{ "capture",   required_argument, NULL, 'c' },
 	{ "query",     required_argument, NULL, 'q' },
 	{}
 };
@@ -122,12 +126,13 @@ int main(int argc, char* argv[])
 	DWORD vibrationDuration;
 	DWORD alarmDelay;
 	DWORD alarmDays, alarmHour, alarmMinute, alarmSecond;
+	char *capturePath = NULL;
 
 	for (;;) {
 		int opt;
 
 		opt = getopt_long(argc, argv,
-			"hvtb:q:n:s:l:a:",
+			"hvtb:q:n:s:l:a:c:",
 			main_options, NULL);
 
 		if (opt < 0) {
@@ -161,6 +166,10 @@ int main(int argc, char* argv[])
 			break;
 		case 't':
 			action = ACTION_NTP_SYNC;
+			break;
+		case 'c':
+			capturePath = optarg;
+			action = ACTION_SCREEN_CAPTURE;
 			break;
 		case 'q':
 			if (_stricmp("help", optarg) == 0)
@@ -361,6 +370,8 @@ int main(int argc, char* argv[])
 		return SyncClockWithNtp();
 	case ACTION_QUERY_ACCELEROMETER:
 		return QueryAccelerometer();
+	case ACTION_SCREEN_CAPTURE:
+		return CaptureScreenToFile(capturePath);
 	}
 
 	return exit_status;

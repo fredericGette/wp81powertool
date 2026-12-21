@@ -16,7 +16,7 @@ target_compile_definitions(${APP_NAME} PRIVATE
 )
 
 target_include_directories(${APP_NAME} PRIVATE
-    "${CMAKE_CURRENT_SOURCE_DIR}/../../wp81WcnDump/common"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../wp81MemDump/common"
     "C:/Program Files (x86)/Windows Phone Kits/8.1/Include"
     "C:/Program Files (x86)/Windows Phone Kits/8.1/Include/abi"
     "C:/Program Files (x86)/Windows Phone Kits/8.1/Include/mincore"

@@ -62,6 +62,52 @@ Screen captured: 480x800 -> C:\Data\USERS\Public\Documents\screen.png
 ```
 Unlike the Power + Volume up screenshot, the file isn't added to the media library and no shutter sound is played. With `--verbose`, the flags given to `CaptureScreen` and the pixel formats are displayed too.
 
+### Memory dump
+
+`--dump {region}` copies the decrypted firmware of an MSM8930 subsystem out of
+its RAM carve-out to `C:\Data\Users\Public\<region>.bin`. Each subsystem image
+is encrypted on flash and only decrypted in place by the TrustZone at load, so
+the carve-out is the only place the decrypted image exists. The carve-out is
+also xPU-protected: the apps processor faults if it reads it while the
+subsystem is up.
+
+The tool first unloads the subsystem image through `qcpil8930.sys` (`\\.\PIL`,
+`IOCTL_PIL_UNLOAD_IMAGE` with the RPE-client GUID), which makes the TrustZone
+run PAS Shutdown and unlock the xPU, then uses the helper driver
+[wp81MemDump](https://github.com/fredericGette/wp81MemDump) to map the physical
+range (`MmMapIoSpace`) and write it to the file from kernel mode. A user-mode
+read is not possible (the carve-out is mapped into no process), and a
+kernel-mode write survives the loss of the subsystem — dumping `wcn` drops the
+Wi-Fi, so an SSH-over-Wi-Fi session disconnects while the dump finishes locally.
+
+| Region | Carve-out | Subsystem (stops until reboot) |
+|--------|-----------|--------------------------------|
+| `amss-sw` | `0x89000000` + 68 MiB | modem software image (cellular / mobile data) |
+| `amss-fw` | `0x8D400000` + 6 MiB | modem firmware image (cellular / mobile data) |
+| `adsp` | `0x8DA00000` + 24 MiB | audio (LPASS DSP) |
+| `wcn` | `0x8F000000` + 7 MiB | Wi-Fi / Bluetooth / FM (RIVA) |
+
+Example: `wp81powertool.exe --dump wcn`
+```
+wcn image unloaded: TrustZone ran PAS Shutdown.
+The xPU of 0x8F000000-0x8F700000 should now be unlocked.
+Wi-Fi / Bluetooth / FM is down until the phone is rebooted.
+wcn dump: map=0x00000000 file=0x00000000 write=0x00000000 bytes=7340032
+```
+
+The [wp81MemDump](https://github.com/fredericGette/wp81MemDump) driver must be
+installed and test-signed; the tool loads it with `NtLoadDriver`.
+
+> [!WARNING]
+> The unloaded subsystem stays down until the phone is rebooted. Dumping `wcn`
+> or `amss-*` kills the connection the SSH session may be using.
+
+> [!NOTE]
+> On a stock phone the TrustZone zeroes a running subsystem's carve-out as it
+> unlocks the xPU, so the dump comes back all zeros. The real decrypted image
+> needs a one-byte TZ patch that skips the scrub (see
+> [qcpil8930](https://github.com/fredericGette/Lumia520/blob/main/content/drivers/qcpil8930.md)).
+
 ### RTC alarm
 
 Use some IoctlCodes of the Qualcomm PMIC driver "qcpmic8930" (`\\.\QCOMPMIC`), see [wp81PmicTool](https://github.com/fredericGette/wp81PmicTool).  

@@ -12,8 +12,7 @@
 #include "sensors.h"
 #include "ntp.h"
 #include "capture.h"
-#include "pil.h"
-#include "wcndump.h"
+#include "memdump.h"
 
 #define ACTION_BT_RADIO_ON 1
 #define ACTION_BT_RADIO_OFF 2
@@ -37,8 +36,7 @@
 #define ACTION_QUERY_ACCELEROMETER 20
 #define ACTION_NTP_SYNC 21
 #define ACTION_SCREEN_CAPTURE 22
-#define ACTION_PIL_UNLOAD_WCN 23
-#define ACTION_DUMP_WCN 24
+#define ACTION_DUMP 23
 
 
 BOOL verbose;
@@ -60,8 +58,8 @@ static void usage(char *programName)
 		"\t-a, --alarm {days} {hh:mm:ss} Set the RTC alarm N days from today (0 = today) at the given time\n"
 		"\t-t, --ntp                 Update the clock now from the NTP server\n"
 		"\t-c, --capture {file.png}  Save a capture of the screen as a PNG file\n"
-		"\t-u, --pil-unload-wcn      Unload the WCN image (PAS Shutdown ch.6) to unlock its xPU\n"
-		"\t-d, --dump-wcn            Unlock and dump the WCN carve-out to C:\\Data\\Users\\Public\\wcn.bin\n"
+		"\t-d, --dump {region}       Unlock (PAS Shutdown) and dump a subsystem carve-out to\n"
+		"\t                          C:\\Data\\Users\\Public\\<region>.bin. region: amss-sw|amss-fw|adsp|wcn\n"
 		"\t-q, --query {help|...}    Display \'query\' option usage\n");
 }
 
@@ -120,8 +118,7 @@ static const struct option main_options[] = {
 	{ "alarm",     required_argument, NULL, 'a' },
 	{ "ntp",       no_argument,       NULL, 't' },
 	{ "capture",   required_argument, NULL, 'c' },
-	{ "pil-unload-wcn", no_argument,  NULL, 'u' },
-	{ "dump-wcn",  no_argument,       NULL, 'd' },
+	{ "dump",      required_argument, NULL, 'd' },
 	{ "query",     required_argument, NULL, 'q' },
 	{}
 };
@@ -135,12 +132,13 @@ int main(int argc, char* argv[])
 	DWORD alarmDelay;
 	DWORD alarmDays, alarmHour, alarmMinute, alarmSecond;
 	char *capturePath = NULL;
+	char *dumpRegion = NULL;
 
 	for (;;) {
 		int opt;
 
 		opt = getopt_long(argc, argv,
-			"hvtudb:q:n:s:l:a:c:",
+			"hvtb:q:n:s:l:a:c:d:",
 			main_options, NULL);
 
 		if (opt < 0) {
@@ -328,11 +326,9 @@ int main(int argc, char* argv[])
 				}
 			}
 			break;
-		case 'u':
-			action = ACTION_PIL_UNLOAD_WCN;
-			break;
 		case 'd':
-			action = ACTION_DUMP_WCN;
+			dumpRegion = optarg;
+			action = ACTION_DUMP;
 			break;
 		default:
 			usage(argv[0]);
@@ -386,10 +382,8 @@ int main(int argc, char* argv[])
 		return QueryAccelerometer();
 	case ACTION_SCREEN_CAPTURE:
 		return CaptureScreenToFile(capturePath);
-	case ACTION_PIL_UNLOAD_WCN:
-		return PilUnloadWcn();
-	case ACTION_DUMP_WCN:
-		return DumpWcn();
+	case ACTION_DUMP:
+		return DumpRegion(dumpRegion);
 	}
 
 	return exit_status;
